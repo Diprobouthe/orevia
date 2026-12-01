@@ -1,0 +1,116 @@
+name: OREVIA source import and validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: orevia-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    outputs:
+      source_sha: ${{ steps.import.outputs.source_sha }}
+      has_source: ${{ steps.import.outputs.has_source }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import reviewed source archive
+        id: import
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f orevia-source.zip ]]; then
+            if [[ -f package.json ]]; then
+              echo "Source already exists: refusing to overwrite it" >&2
+              exit 1
+            fi
+            python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path, PurePosixPath
+          import stat
+          with ZipFile("orevia-source.zip") as z:
+              entries = z.infolist()
+              if len(entries) > 1000 or sum(e.file_size for e in entries) > 50_000_000:
+                  raise ValueError("Unexpected archive size")
+              for e in entries:
+                  p = PurePosixPath(e.filename)
+                  if p.is_absolute() or ".." in p.parts or not p.parts or any(x in (".git", ".github", "node_modules") or x == ".env" or x.startswith(".env.") for x in p.parts) or "\\" in e.filename or stat.S_ISLNK(e.external_attr >> 16):
+                      raise ValueError("Unsafe archive entry: " + e.filename)
+              if "package.json" not in z.namelist():
+                  raise ValueError("Missing package.json at archive root")
+              z.extractall(Path("."))
+          PY
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git rm orevia-source.zip
+            git add -A
+            git commit -m "Import reviewed OREVIA standalone source"
+            git push origin HEAD:main
+          fi
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ -f package.json ]]; then
+            echo "has_source=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_source=false" >> "$GITHUB_OUTPUT"
+          fi
+  validate:
+    needs: import
+    if: always() && (needs.import.outputs.has_source == 'true' || github.event_name == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: orevia_ci
+          POSTGRES_PASSWORD: ci_only_not_production
+          POSTGRES_DB: orevia_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U orevia_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://orevia_ci:ci_only_not_production@127.0.0.1:5432/orevia_ci
+      SESSION_SECRET: ci_only_not_a_production_secret_123456
+      ADMIN_INITIAL_USERNAME: orevia_ci
+      ADMIN_INITIAL_PASSWORD: ci_only_test_password_123456
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.import.outputs.source_sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pnpm install --frozen-lockfile
+      - name: TypeScript
+        run: pnpm check
+        if: always()
+      - name: Unit tests
+        run: pnpm test
+        if: always()
+      - name: Build
+        run: pnpm build
+        if: always()
+      - name: Apply migrations and bootstrap administrator
+        if: always()
+        run: |
+          pnpm db:migrate
+          pnpm db:bootstrap
