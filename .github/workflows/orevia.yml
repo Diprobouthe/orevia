@@ -75,15 +75,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! grep -q '^      jsdom:' pnpm-lock.yaml; then
-            pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add pnpm-lock.yaml
-            if ! git diff --cached --quiet; then
-              git commit -m "Lock reviewed gallery test dependencies"
-              git push origin HEAD:main
-            fi
+          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "Synchronize OREVIA dependency lock"
+            git push origin HEAD:main
           fi
           echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   validate:
@@ -124,7 +122,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: pnpm install --frozen-lockfile
+      - name: Install locked dependencies
+        id: deps
+        run: pnpm install --frozen-lockfile
       - name: Apply migrations and bootstrap administrator
         run: |
           pnpm db:migrate
@@ -134,10 +134,10 @@ jobs:
           node --input-type=module -e 'import webpush from "web-push"; const keys=webpush.generateVAPIDKeys(); console.log("VAPID_PUBLIC_KEY="+keys.publicKey); console.log("VAPID_PRIVATE_KEY="+keys.privateKey); console.log("VAPID_SUBJECT=mailto:ci@example.invalid")' >> "$GITHUB_ENV"
       - name: TypeScript
         run: pnpm check
-        if: always()
+        if: ${{ always() && steps.deps.outcome == 'success' }}
       - name: Unit tests
         run: pnpm test
-        if: always()
+        if: ${{ always() && steps.deps.outcome == 'success' }}
       - name: Build
         run: pnpm build
-        if: always()
+        if: ${{ always() && steps.deps.outcome == 'success' }}
