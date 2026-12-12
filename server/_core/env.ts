@@ -22,5 +22,7 @@ export const ENV = {
   s3PublicBaseUrl: process.env.S3_PUBLIC_BASE_URL?.replace(/\/$/, "") ?? "",
   adminInitialUsername: process.env.ADMIN_INITIAL_USERNAME?.trim() ?? "mainalo_admin",
   adminInitialPassword: process.env.ADMIN_INITIAL_PASSWORD ?? "",
+  googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() ?? "",
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
   scheduleSecret: process.env.SCHEDULE_SECRET ?? "",
 };
