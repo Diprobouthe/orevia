@@ -14,11 +14,11 @@ jobs:
   import:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     permissions:
       contents: write
     outputs:
-      source_sha: ${{ steps.import.outputs.source_sha }}
+      source_sha: ${{ steps.lock.outputs.source_sha || steps.import.outputs.source_sha }}
       has_source: ${{ steps.import.outputs.has_source }}
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +61,31 @@ jobs:
           else
             echo "has_source=false" >> "$GITHUB_OUTPUT"
           fi
+      - uses: pnpm/action-setup@v4
+        if: steps.import.outputs.has_source == 'true'
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        if: steps.import.outputs.has_source == 'true'
+        with:
+          node-version: '22'
+      - name: Materialize reviewed test dependency lock
+        if: steps.import.outputs.has_source == 'true'
+        id: lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! grep -q '^      jsdom:' pnpm-lock.yaml; then
+            pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add pnpm-lock.yaml
+            if ! git diff --cached --quiet; then
+              git commit -m "Lock reviewed gallery test dependencies"
+              git push origin HEAD:main
+            fi
+          fi
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   validate:
     needs: import
     if: always() && (needs.import.outputs.has_source == 'true' || github.event_name == 'pull_request')

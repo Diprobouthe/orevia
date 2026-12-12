@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 import { PublicPhotoGallery } from "@/components/PublicPhotoGallery";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
