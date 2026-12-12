@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { dailySummary, formatDailySummaryContent } from "./routers/refuge";
 
 function summaryDb() {
-  const active = [{ id: 4, type: "group", groupName: "Ορειβατικός Σύλλογος", organizerName: "Μαρία", beds: 2, sofas: 1, tents: 0, status: "confirmed", arrivalDate: new Date("2026-08-24T00:00:00.000Z"), departureDate: new Date("2026-08-25T00:00:00.000Z") }];
+  const active = [{ id: 4, type: "group", groupName: "Ορειβατικός Σύλλογος", organizerName: "Μαρία", beds: 2, sofas: 1, tents: 0, status: "confirmed", arrivalDate: "2026-08-24", departureDate: "2026-08-25" }];
   const food = [{ id: 7, nameEl: "Φασολάδα", nameEn: "Bean soup", quantity: "6" }];
   let call = 0;
   return {
-    insert: () => ({ values: () => ({ onDuplicateKeyUpdate: async () => undefined }) }),
+    insert: () => ({ values: () => ({ onConflictDoNothing: async () => undefined }) }),
     select: () => {
       call += 1;
       if (call === 1) return { from: () => ({ where: async () => active }) };
@@ -32,7 +32,7 @@ describe("daily operational summary composition", () => {
   });
 
   it("aggregates persisted food rows and active group bookings for the requested operational day", async () => {
-    const summary = await dailySummary(summaryDb() as never, "2026-08-24");
+    const summary = await dailySummary(summaryDb() as never, 1, "2026-08-24");
     expect(summary.occupancy).toEqual({ people: 3, beds: 2, sofas: 1, tents: 0 });
     expect(summary.arrivals).toBe(3);
     expect(summary.departures).toBe(0);

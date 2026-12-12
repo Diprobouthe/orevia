@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { useState } from "react";
 import { toast } from "sonner";
 
-type Booking = { id: number; arrivalDate: Date; departureDate: Date; beds: number; sofas: number; tents: number; allocationPreference: string | null; notes: string | null };
+type Booking = { id: number; arrivalDate: string; departureDate: string; beds: number; sofas: number; tents: number; allocationPreference: string | null; notes: string | null };
 
 export function BookingEditor({ booking, onSaved }: { booking: Booking; onSaved: () => void }) {
   const { t } = useI18n();
