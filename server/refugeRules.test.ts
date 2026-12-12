@@ -9,7 +9,7 @@ function capacityDb(overlapping: Array<{ beds: number; sofas: number; tents: num
     holds,
   ];
   return {
-    insert: () => ({ values: () => ({ onDuplicateKeyUpdate: async () => undefined }) }),
+    insert: () => ({ values: () => ({ onConflictDoNothing: async () => undefined }) }),
     select: () => {
       const result = results.shift() ?? [];
       return { from: () => ({ where: async () => result }) };
@@ -29,11 +29,11 @@ describe("refuge booking rules", () => {
   });
 
   it("blocks a booking when occupied bed capacity would be exceeded and permits an available stay", async () => {
-    await expect(assertCapacity(capacityDb([{ beds: 1, sofas: 0, tents: 0 }]) as never, "2026-08-24", "2026-08-25", { beds: 1, sofas: 0, tents: 0 })).rejects.toMatchObject({ code: "CONFLICT" });
-    await expect(assertCapacity(capacityDb([]) as never, "2026-08-24", "2026-08-25", { beds: 1, sofas: 0, tents: 0 })).resolves.toMatchObject({ available: { beds: 1, sofas: 8, tents: null } });
+    await expect(assertCapacity(capacityDb([{ beds: 1, sofas: 0, tents: 0 }]) as never, 1, "2026-08-24", "2026-08-25", { beds: 1, sofas: 0, tents: 0 })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(assertCapacity(capacityDb([]) as never, 1, "2026-08-24", "2026-08-25", { beds: 1, sofas: 0, tents: 0 })).resolves.toMatchObject({ available: { beds: 1, sofas: 8, tents: null } });
   });
 
   it("counts an unexpired verification hold against capacity before the booking is permanently confirmed", async () => {
-    await expect(assertCapacity(capacityDb([], [{ beds: 1, sofas: 0, tents: 0 }]) as never, "2026-08-24", "2026-08-25", { beds: 1, sofas: 0, tents: 0 })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(assertCapacity(capacityDb([], [{ beds: 1, sofas: 0, tents: 0 }]) as never, 1, "2026-08-24", "2026-08-25", { beds: 1, sofas: 0, tents: 0 })).rejects.toMatchObject({ code: "CONFLICT" });
   });
 });
