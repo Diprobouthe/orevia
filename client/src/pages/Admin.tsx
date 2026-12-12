@@ -1,0 +1,60 @@
+import { useAuth } from "@/_core/hooks/useAuth";
+import DashboardLayout from "@/components/DashboardLayout";
+import { ContentManagement } from "@/components/ContentManagement";
+import { AdminCredentials } from "@/components/AdminCredentials";
+import { GuestAllocationEditor } from "@/components/GuestAllocationEditor";
+import { MenuAvailabilityEditor } from "@/components/MenuAvailabilityEditor";
+import { NotificationManagement } from "@/components/NotificationManagement";
+import { RoomAllocationEditor } from "@/components/RoomAllocationEditor";
+import { RouteApproval } from "@/components/RouteApproval";
+import { UserRoleManagement } from "@/components/UserRoleManagement";
+import { PlatformShelterManagement } from "@/components/PlatformShelterManagement";
+import { PublicLayout } from "@/components/PublicLayout";
+import { useI18n } from "@/i18n";
+import { trpc } from "@/lib/trpc";
+import { BedDouble, BellRing, CalendarArrowDown, CalendarArrowUp, CheckCircle2, Clock3, Sofa, Soup, TentTree, UsersRound } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+const statCards = [
+  { key: "beds" as const, icon: BedDouble, color: "bg-forest" },
+  { key: "sofas" as const, icon: Sofa, color: "bg-[#d3a56d]" },
+  { key: "tents" as const, icon: TentTree, color: "bg-[#547c70]" },
+];
+const displayDate = (value: Date | string) => value instanceof Date ? value.toLocaleDateString() : value;
+
+function AdminContent() {
+  const { t } = useI18n();
+  const dashboard = trpc.refuge.admin.dashboard.useQuery();
+  const bookings = trpc.refuge.admin.bookings.useQuery();
+  const pendingRoutes = trpc.refuge.admin.pendingRoutes.useQuery();
+  const createMenu = trpc.refuge.admin.createMenuItem.useMutation({ onSuccess: () => toast.success(t("createMenuItem")) });
+  const setStatus = trpc.refuge.admin.setBookingStatus.useMutation({ onSuccess: () => bookings.refetch() });
+  const approveRoute = trpc.refuge.admin.approveRoute.useMutation({ onSuccess: () => pendingRoutes.refetch() });
+  const [menu, setMenu] = useState({ nameEl: "", nameEn: "", priceCents: "", mealPeriod: "any" as "breakfast" | "lunch" | "dinner" | "any" });
+  const data = dashboard.data;
+  return <div className="mx-auto max-w-6xl space-y-7"><section className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-extrabold uppercase tracking-[.2em] text-forest/55">{t("admin")}</p><h1 className="mt-2 font-serif text-4xl text-forest">{t("adminTitle")}</h1></div><div className="rounded-2xl bg-white px-4 py-3 text-sm font-bold text-forest shadow-refuge"><span className="text-forest/55">{t("tomorrow")}: </span>{data?.date ?? t("loading")}</div></section>
+  <section id="occupancy" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><article className="rounded-[1.5rem] bg-forest p-5 text-sand shadow-refuge"><UsersRound className="h-5 w-5 text-[#d3a56d]"/><strong className="mt-5 block font-serif text-4xl">{data?.occupancy.people ?? "—"}</strong><span className="mt-1 block text-xs font-bold uppercase tracking-wider text-sand/60">{t("people")}</span></article>{statCards.map(card => { const Icon = card.icon; return <article key={card.key} className={`rounded-[1.5rem] p-5 text-sand shadow-refuge ${card.color}`}><Icon className="h-5 w-5 text-sand/80"/><strong className="mt-5 block font-serif text-4xl">{data?.occupancy[card.key] ?? "—"}</strong><span className="mt-1 block text-xs font-bold uppercase tracking-wider text-sand/70">{t(card.key)}</span></article>; })}</section>
+  <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]"><article className="rounded-[1.7rem] bg-white p-5 shadow-refuge sm:p-6"><div className="flex items-center gap-2"><CalendarArrowDown className="h-5 w-5 text-forest"/><h2 className="font-serif text-2xl text-forest">{t("overview")}</h2></div><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-2xl bg-sand p-4"><p className="text-2xl font-extrabold text-forest">{data?.arrivals ?? "—"}</p><p className="mt-1 text-xs font-bold text-forest/55">{t("arrivals")}</p></div><div className="rounded-2xl bg-sand p-4"><p className="text-2xl font-extrabold text-forest">{data?.departures ?? "—"}</p><p className="mt-1 text-xs font-bold text-forest/55">{t("departures")}</p></div></div><h3 className="mt-6 text-sm font-extrabold text-forest">{t("activeGroups")}</h3><div className="mt-3 space-y-2">{data?.groups.length ? data.groups.map(group => <div key={group.id} className="flex justify-between rounded-xl bg-sand px-3 py-3 text-sm"><span className="font-bold text-forest">{group.name}</span><span className="text-forest/60">{group.people} {t("people")}</span></div>) : <p className="rounded-xl bg-sand px-3 py-3 text-sm text-forest/60">{t("noGroups")}</p>}</div></article>
+  <article id="food" className="rounded-[1.7rem] bg-[#d3a56d] p-5 text-forest shadow-refuge sm:p-6"><div className="flex items-center gap-2"><Soup className="h-5 w-5"/><h2 className="font-serif text-2xl">{t("foodForTomorrow")}</h2></div><div className="mt-5 space-y-3">{data?.food.length ? data.food.map(item => <div key={item.id} className="flex items-center justify-between border-b border-forest/10 pb-3"><span className="text-sm font-bold">{item.nameEl}</span><span className="rounded-full bg-forest px-3 py-1 text-sm font-extrabold text-sand">{item.quantity}</span></div>) : <p className="text-sm text-forest/65">{t("emptyMenu")}</p>}</div></article></section>
+  <section id="bookings" className="rounded-[1.7rem] bg-white p-5 shadow-refuge sm:p-6"><div className="flex items-center gap-2"><CalendarArrowUp className="h-5 w-5 text-forest"/><h2 className="font-serif text-2xl text-forest">{t("bookings")}</h2></div><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-forest/10 text-xs uppercase tracking-wider text-forest/50"><tr><th className="pb-3">{t("bookingReference")}</th><th className="pb-3">{t("contactName")}</th><th className="pb-3">{t("arrival")}</th><th className="pb-3">{t("accommodation")}</th><th className="pb-3">{t("status")}</th></tr></thead><tbody>{bookings.data?.map(booking => <tr key={booking.id} className="border-b border-forest/5 align-top"><td className="py-4 font-bold text-forest">{booking.reference}</td><td className="py-4"><p className="font-bold text-forest">{booking.groupName ?? booking.organizerName}</p><details className="mt-1 text-xs text-forest/65"><summary className="cursor-pointer font-bold text-forest/75">{booking.organizerName} · {booking.organizerEmail || "—"}</summary><p className="mt-2">{t("phone")}: {booking.organizerPhone || "—"}</p><p>{t("departure")}: {displayDate(booking.departureDate)}</p><p>{t("people")}: {booking.beds + booking.sofas + booking.tents}</p>{booking.notes && <p className="mt-2 whitespace-pre-wrap">{t("notes")}: {booking.notes}</p>}</details></td><td className="py-4">{displayDate(booking.arrivalDate)}</td><td className="py-4 text-forest/65">{booking.beds}B · {booking.sofas}S · {booking.tents}T<RoomAllocationEditor bookingId={booking.id}/><GuestAllocationEditor bookingId={booking.id}/></td><td className="py-4"><select value={booking.status} onChange={event => setStatus.mutate({ bookingId: booking.id, status: event.target.value as "pending" | "confirmed" | "cancelled" })} className="rounded-lg border border-forest/15 bg-white px-2 py-1 text-xs font-bold text-forest"><option value="pending">{t("pending")}</option><option value="confirmed">{t("confirmed")}</option><option value="cancelled">{t("cancelled")}</option></select></td></tr>)}</tbody></table></div></section>
+  <section className="grid gap-5 lg:grid-cols-2"><article className="rounded-[1.7rem] bg-white p-5 shadow-refuge sm:p-6"><h2 className="font-serif text-2xl text-forest">{t("createMenuItem")}</h2><div className="mt-5 grid gap-3 sm:grid-cols-2"><input value={menu.nameEl} onChange={event => setMenu({ ...menu, nameEl: event.target.value })} placeholder={t("nameGreek")} className="rounded-xl border border-forest/15 px-3 py-3 text-sm"/><input value={menu.nameEn} onChange={event => setMenu({ ...menu, nameEn: event.target.value })} placeholder={t("nameEnglish")} className="rounded-xl border border-forest/15 px-3 py-3 text-sm"/><input value={menu.priceCents} onChange={event => setMenu({ ...menu, priceCents: event.target.value })} placeholder={t("centsHint")} type="number" className="rounded-xl border border-forest/15 px-3 py-3 text-sm"/><select value={menu.mealPeriod} onChange={event => setMenu({ ...menu, mealPeriod: event.target.value as typeof menu.mealPeriod })} className="rounded-xl border border-forest/15 bg-white px-3 py-3 text-sm"><option value="any">Any</option><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option></select></div><button onClick={() => createMenu.mutate({ nameEl: menu.nameEl, nameEn: menu.nameEn, priceCents: Number(menu.priceCents), mealPeriod: menu.mealPeriod })} disabled={!menu.nameEl || !menu.nameEn || !menu.priceCents || createMenu.isPending} className="mt-4 rounded-xl bg-forest px-4 py-3 text-sm font-bold text-sand disabled:opacity-50">{t("create")}</button></article><MenuAvailabilityEditor/>
+  <article id="routes" className="rounded-[1.7rem] bg-white p-5 shadow-refuge sm:p-6"><h2 className="font-serif text-2xl text-forest">{t("routes")}</h2><div className="mt-5 space-y-3">{pendingRoutes.data?.length ? pendingRoutes.data.map(route => <div key={route.id} className="rounded-xl bg-sand p-3"><p className="font-bold text-forest">{route.titleEl}</p><p className="mt-1 text-xs text-forest/60">{route.contributorUserId ? `${t("contributor")} #${route.contributorUserId}` : ""}</p><div className="mt-3 flex gap-2"><button onClick={() => approveRoute.mutate({ routeId: route.id, approve: true })} className="rounded-lg bg-forest px-3 py-2 text-xs font-bold text-sand">{t("confirmed")}</button><button onClick={() => approveRoute.mutate({ routeId: route.id, approve: false })} className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-destructive">{t("cancel")}</button></div></div>) : <p className="rounded-xl bg-sand p-4 text-sm text-forest/60">{t("emptyRoutes")}</p>}</div></article></section>
+  <PlatformShelterManagement/><RouteApproval/><NotificationManagement/><AdminCredentials/><UserRoleManagement/><ContentManagement/></div>;
+}
+
+function ClassicAdminLogin() {
+  const { t } = useI18n();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const login = trpc.refuge.classicAdmin.login.useMutation({ onSuccess: () => window.location.reload(), onError: error => toast.error(error.message) });
+  return <PublicLayout><div className="container py-14"><div className="mx-auto max-w-md rounded-[1.7rem] bg-white p-7 shadow-refuge"><h1 className="font-serif text-3xl text-forest">{t("adminLogin")}</h1><div className="mt-5 space-y-3"><input aria-label={t("username")} value={username} onChange={event => setUsername(event.target.value)} placeholder={t("username")} autoComplete="username" className="w-full rounded-xl border border-forest/15 px-3 py-3 text-sm"/><input aria-label={t("password")} value={password} onChange={event => setPassword(event.target.value)} placeholder={t("password")} type="password" autoComplete="current-password" className="w-full rounded-xl border border-forest/15 px-3 py-3 text-sm"/></div><button disabled={!username || !password || login.isPending} onClick={() => login.mutate({ username, password })} className="mt-5 w-full rounded-xl bg-forest px-4 py-3 text-sm font-bold text-sand disabled:opacity-50">{t("adminLogin")}</button></div></div></PublicLayout>;
+}
+
+export default function Admin() {
+  const { user, loading } = useAuth();
+  const { t } = useI18n();
+  if (loading) return <PublicLayout><div className="container py-14 text-sm text-forest/60">{t("loading")}</div></PublicLayout>;
+  if (user?.role !== "admin" || user.loginMethod !== "classic-admin") return <ClassicAdminLogin/>;
+  return <DashboardLayout><AdminContent/></DashboardLayout>;
+}

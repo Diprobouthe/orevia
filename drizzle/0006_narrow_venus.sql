@@ -1,0 +1,1 @@
+ALTER TABLE `menuItems` ADD `deletedAt` timestamp;

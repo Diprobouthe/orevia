@@ -1,0 +1,3 @@
+This archive contains only portable multi-shelter implementation changes.
+Apply it to the portable Render-ready Mainalo source baseline, not the Manus-native project.
+See MULTI_SHELTER_DELIVERY.md for migration order and validation commands.
